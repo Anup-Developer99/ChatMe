@@ -11,14 +11,10 @@ android {
         applicationId = "com.anup.chatme"
         minSdk = 23
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
-        buildConfigField("String", "FIREBASE_API_KEY", "\"" + providers.environmentVariable("FIREBASE_API_KEY").orElse("").get() + "\"")
-        buildConfigField("String", "FIREBASE_APP_ID", "\"" + providers.environmentVariable("FIREBASE_APP_ID").orElse("").get() + "\"")
-        buildConfigField("String", "FIREBASE_PROJECT_ID", "\"" + providers.environmentVariable("FIREBASE_PROJECT_ID").orElse("").get() + "\"")
-        buildConfigField("String", "FIREBASE_MESSAGING_SENDER_ID", "\"" + providers.environmentVariable("FIREBASE_MESSAGING_SENDER_ID").orElse("").get() + "\"")
+        versionCode = 2
+        versionName = "1.0.1"
     }
-    buildFeatures { compose = true; buildConfig = true }
+    buildFeatures { compose = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
