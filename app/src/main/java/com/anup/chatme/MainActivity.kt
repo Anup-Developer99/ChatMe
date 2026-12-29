@@ -54,14 +54,36 @@ private data class ChatLine(val id: String, val senderId: String, val sender: St
 private fun ChatMeApp() {
     val context = androidx.compose.ui.platform.LocalContext.current
     if (FirebaseApp.getApps(context).isEmpty()) {
-        MaterialTheme(colorScheme = darkColorScheme(primary = ACCENT, background = BG, surface = CARD)) {
+        LaunchedEffect(Unit) {
+        val existingUser = auth.currentUser ?: return@LaunchedEffect
+        uid = existingUser.uid
+        try {
+            val profile = db.collection("users").document(existingUser.uid).get().await()
+            if (profile.exists()) {
+                myName = profile.getString("username").orEmpty()
+                page = "home"
+                load()
+            } else {
+                page = "username"
+            }
+        } catch (e: Exception) {
+            notice = e.localizedMessage ?: "Could not restore your account. Check your internet connection."
+            page = "username"
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { stop() }
+    }
+
+    MaterialTheme(colorScheme = darkColorScheme(primary = ACCENT, background = BG, surface = CARD)) {
             Surface(Modifier.fillMaxSize(), color = BG) {
                 Column(Modifier.fillMaxSize().padding(28.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("ChatMe", fontSize = 42.sp, fontWeight = FontWeight.Black, color = Color.White)
                     Spacer(Modifier.height(16.dp))
                     Text("Firebase configuration is not connected yet.", color = Color.White)
                     Spacer(Modifier.height(8.dp))
-                    Text("Add the Firebase project values to the GitHub Actions repository secrets, then rebuild the APK.", color = MUTED)
+                    Text("Firebase could not initialize. Verify app/google-services.json matches com.anup.chatme, then rebuild.", color = MUTED)
                 }
             }
         }
@@ -86,8 +108,14 @@ private fun ChatMeApp() {
     var community by remember { mutableStateOf(listOf<ChatLine>()) }
     var direct by remember { mutableStateOf(listOf<ChatLine>()) }
     var subscriptions by remember { mutableStateOf(listOf<ListenerRegistration>()) }
+    var directSubscription by remember { mutableStateOf<ListenerRegistration?>(null) }
 
-    fun stop() { subscriptions.forEach { it.remove() }; subscriptions = emptyList() }
+    fun stop() {
+        subscriptions.forEach { it.remove() }
+        subscriptions = emptyList()
+        directSubscription?.remove()
+        directSubscription = null
+    }
     fun load() {
         stop()
         val req = db.collection("users").document(uid).collection("requests")
@@ -122,7 +150,8 @@ private fun ChatMeApp() {
                 if (err != null) { notice = err.localizedMessage ?: "Chat unavailable"; return@addSnapshotListener }
                 direct = snap?.documents?.map { ChatLine(it.id, it.getString("senderId").orEmpty(), it.getString("senderName").orEmpty(), it.getString("text").orEmpty()) } ?: emptyList()
             }
-        subscriptions = subscriptions + listener
+        directSubscription?.remove()
+        directSubscription = listener
     }
     fun send() {
         val body = draft.trim()
@@ -185,7 +214,13 @@ private fun ChatMeApp() {
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         listOf("Community", "Friends", "Search").forEach { label ->
-                            FilterChip(selected = tab == label, onClick = { tab = label; peer = null }, label = { Text(label) })
+                            FilterChip(selected = tab == label, onClick = {
+                                tab = label
+                                peer = null
+                                directSubscription?.remove()
+                                directSubscription = null
+                                direct = emptyList()
+                            }, label = { Text(label) })
                         }
                     }
                     Spacer(Modifier.height(8.dp))
