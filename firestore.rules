@@ -3,6 +3,7 @@ service cloud.firestore {
  match /databases/{database}/documents {
   function signed(){return request.auth != null;}
   function unlocked(){return signed() && exists(/databases/$(database)/documents/accessGrants/$(request.auth.uid));}
+  function validChatMember(chat){let p=chat.split('_');return p.size()==2 && ((p[0]==request.auth.uid && exists(/databases/$(database)/documents/users/$(request.auth.uid)/friends/$(p[1]))) || (p[1]==request.auth.uid && exists(/databases/$(database)/documents/users/$(request.auth.uid)/friends/$(p[0]))));}
   match /accessGrants/{uid}{allow read,write:if false;}
   match /users/{uid}{allow read:if unlocked();allow create:if unlocked()&&request.auth.uid==uid&&request.resource.data.keys().hasOnly(['uid','username','usernameLower','createdAt']);allow update,delete:if false;
    match /requests/{from}{allow read:if unlocked()&&request.auth.uid==uid;allow create:if unlocked()&&request.auth.uid==from&&request.resource.data.status=='pending'&&from!=uid;allow update:if unlocked()&&request.auth.uid==uid&&resource.data.status=='pending'&&request.resource.data.status=='accepted';allow delete:if false;}
@@ -10,6 +11,6 @@ service cloud.firestore {
   }
   match /usernames/{name}{allow read:if unlocked();allow create:if unlocked()&&request.resource.data.uid==request.auth.uid&&!exists(/databases/$(database)/documents/usernames/$(name));allow update,delete:if false;}
   match /communityMessages/{id}{allow read:if unlocked();allow create:if unlocked()&&request.resource.data.senderId==request.auth.uid&&request.resource.data.text is string&&request.resource.data.text.size()>0&&request.resource.data.text.size()<=2000;allow update,delete:if false;}
-  match /chats/{chat}/messages/{id}{allow read:if unlocked()&&(chat.matches('^'+request.auth.uid+'_.+')||chat.matches('^.+_'+request.auth.uid+'$'));allow create:if unlocked()&&request.resource.data.senderId==request.auth.uid&&request.resource.data.text is string&&request.resource.data.text.size()>0&&request.resource.data.text.size()<=2000;allow update,delete:if false;}
+  match /chats/{chat}/messages/{id}{allow read:if unlocked()&&validChatMember(chat);allow create:if unlocked()&&validChatMember(chat)&&request.resource.data.senderId==request.auth.uid&&request.resource.data.text is string&&request.resource.data.text.size()>0&&request.resource.data.text.size()<=2000;allow update,delete:if false;}
  }
 }
