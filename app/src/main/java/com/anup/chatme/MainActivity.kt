@@ -3,6 +3,11 @@ package com.anup.chatme
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -29,10 +34,14 @@ import com.google.firebase.firestore.Query
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 
-private val BG = Color(0xFF080B14)
-private val CARD = Color(0xFF141B2D)
-private val ACCENT = Color(0xFF9585FF)
-private val MUTED = Color(0xFFABB4C8)
+private val BG = Color(0xFF0B1020)
+private val CARD = Color(0xFF151E31)
+private val CARD_SOFT = Color(0xFF1B2740)
+private val ACCENT = Color(0xFF8B7CFF)
+private val ACCENT_BRIGHT = Color(0xFFB2A8FF)
+private val MINT = Color(0xFF69E0C1)
+private val MUTED = Color(0xFFAAB6CC)
+private val OUTLINE = Color(0xFF2A3852)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -54,7 +63,7 @@ private data class ChatLine(val id: String, val senderId: String, val sender: St
 private fun ChatMeApp() {
     val context = androidx.compose.ui.platform.LocalContext.current
     if (FirebaseApp.getApps(context).isEmpty()) {
-    MaterialTheme(colorScheme = darkColorScheme(primary = ACCENT, background = BG, surface = CARD)) {
+    MaterialTheme(colorScheme = darkColorScheme(primary = ACCENT, onPrimary = Color.White, secondary = MINT, background = BG, onBackground = Color.White, surface = CARD, onSurface = Color.White, surfaceVariant = CARD_SOFT, onSurfaceVariant = MUTED, outline = OUTLINE)) {
             Surface(Modifier.fillMaxSize(), color = BG) {
                 Column(Modifier.fillMaxSize().padding(28.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("ChatMe", fontSize = 42.sp, fontWeight = FontWeight.Black, color = Color.White)
@@ -167,16 +176,18 @@ private fun ChatMeApp() {
     MaterialTheme(colorScheme = darkColorScheme(primary = ACCENT, background = BG, surface = CARD)) {
         Surface(Modifier.fillMaxSize(), color = BG) {
             if (page != "home") {
-                Column(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(BG, Color(0xFF1D1738)))).padding(25.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                    Text("ChatMe", fontSize = 43.sp, fontWeight = FontWeight.Black, color = Color.White)
-                    Text("PRIVATE REAL-TIME NETWORK", color = ACCENT, fontSize = 11.sp)
-                    Spacer(Modifier.height(28.dp))
-                    Text(if (page == "welcome") "Conversations\nwithout limits." else "Choose your identity.",
-                        fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                Column(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF0A1020), Color(0xFF171B38), Color(0xFF111A2B)))).padding(horizontal = 25.dp, vertical = 30.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                    Box(Modifier.size(76.dp).background(Brush.linearGradient(listOf(ACCENT, Color(0xFF5D55C8))), RoundedCornerShape(26.dp)), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.Forum, contentDescription = null, tint = Color.White, modifier = Modifier.size(37.dp))
+                    }
+                    Spacer(Modifier.height(18.dp))
+                    Text("ChatMe", fontSize = 38.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, letterSpacing = (-1).sp)
+                    Text("YOUR SPACE TO CONNECT", color = ACCENT_BRIGHT, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                    Spacer(Modifier.height(34.dp))
+                    Text(if (page == "welcome") "Good conversations.\nBetter connections." else "Create your\nChatMe identity.", fontSize = 29.sp, lineHeight = 36.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                     Spacer(Modifier.height(12.dp))
-                    Text(notice.ifBlank { "Find your people and talk in real time." }, color = MUTED)
-                    Spacer(Modifier.height(22.dp))
+                    Text(notice.ifBlank { if (page == "welcome") "A simple place to catch up with friends and your community." else "Choose a unique username to get started." }, color = MUTED, fontSize = 14.sp, lineHeight = 21.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    Spacer(Modifier.height(26.dp))
                     when (page) {
                         "welcome" -> Button(onClick = {
     scope.launch {
@@ -201,7 +212,7 @@ private fun ChatMeApp() {
     Text(if (busy) "CHECKING ACCOUNT…" else "GET STARTED")
 }
                         else -> {
-                            OutlinedTextField(nameInput, { nameInput = it.lowercase().filter { c -> c.isLetterOrDigit() || c == '_' }.take(20) }, label = { Text("Unique username") }, singleLine = true)
+                            OutlinedTextField(value = nameInput, onValueChange = { nameInput = it.lowercase().filter { c -> c.isLetterOrDigit() || c == '_' }.take(20) }, modifier = Modifier.fillMaxWidth(), label = { Text("Unique username") }, leadingIcon = { Icon(Icons.Default.AlternateEmail, contentDescription = null) }, supportingText = { Text("3–20 characters · letters, numbers or underscore") }, singleLine = true, shape = RoundedCornerShape(16.dp), colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = ACCENT, focusedLabelColor = ACCENT, cursorColor = ACCENT, unfocusedBorderColor = OUTLINE))
                             Button(enabled = nameInput.length >= 3 && !busy, onClick = {
                                 scope.launch {
                                     busy = true
@@ -226,25 +237,37 @@ private fun ChatMeApp() {
                     if (page != "welcome") TextButton(onClick = { page = "welcome" }) { Text("Back") }
                 }
             } else {
-                Column(Modifier.fillMaxSize().padding(15.dp)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Column { Text("ChatMe", fontSize = 27.sp, fontWeight = FontWeight.Black); Text("@" + myName + " · LIVE", color = ACCENT, fontSize = 12.sp) }
-                        IconButton(onClick = { stop(); auth.signOut(); uid = ""; myName = ""; peer = null; page = "welcome" }) {
+                Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0B1120), BG))).padding(horizontal = 18.dp, vertical = 14.dp)) {
+                    Row(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Box(Modifier.size(46.dp).background(Brush.linearGradient(listOf(ACCENT, Color(0xFF5D55C8))), RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
+                                Icon(Icons.Default.Forum, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
+                            }
+                            Column {
+                                Text("ChatMe", fontSize = 25.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, letterSpacing = (-0.6).sp)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box(Modifier.size(6.dp).background(MINT, RoundedCornerShape(50.dp)))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("@$myName  ·  ACTIVE", color = MUTED, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.7.sp)
+                                }
+                            }
+                        }
+                        IconButton(onClick = { stop(); auth.signOut(); uid = ""; myName = ""; peer = null; page = "welcome" }, modifier = Modifier.background(CARD, RoundedCornerShape(14.dp))) {
                             Icon(Icons.Default.Logout, contentDescription = "Sign out", tint = MUTED)
                         }
                     }
+                    HorizontalDivider(color = OUTLINE, thickness = 1.dp)
                     Spacer(Modifier.height(14.dp))
-                    HorizontalDivider(color = Color(0xFF303A55), thickness = 1.dp)
-                    Spacer(Modifier.height(12.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf("Community", "Friends", "Search").forEach { label ->
-                            FilterChip(selected = tab == label, onClick = {
-                                tab = label
-                                peer = null
-                                directSubscription?.remove()
-                                directSubscription = null
-                                direct = emptyList()
-                            }, label = { Text(label) })
+                            val selected = tab == label
+                            val icon = when (label) { "Community" -> Icons.Default.Group; "Friends" -> Icons.Default.Person; else -> Icons.Default.Search }
+                            FilterChip(selected = selected, onClick = { tab = label; peer = null; directSubscription?.remove(); directSubscription = null; direct = emptyList() },
+                                label = { Text(label, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium) },
+                                leadingIcon = { Icon(icon, contentDescription = null, modifier = Modifier.size(17.dp)) },
+                                shape = RoundedCornerShape(14.dp),
+                                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color(0xFF322B68), selectedLabelColor = Color.White, selectedLeadingIconColor = ACCENT_BRIGHT, containerColor = CARD, labelColor = MUTED, iconColor = MUTED),
+                                border = FilterChipDefaults.filterChipBorder(enabled = true, selected = selected, borderColor = OUTLINE, selectedBorderColor = ACCENT.copy(alpha = 0.65f)))
                         }
                     }
                     Spacer(Modifier.height(8.dp))
@@ -310,28 +333,26 @@ private fun ChatMeApp() {
                         }
                         else -> {
                             Row(
-                                Modifier.fillMaxWidth().background(Color(0xFF171D31), RoundedCornerShape(14.dp)).padding(13.dp),
+                                Modifier.fillMaxWidth().background(Brush.horizontalGradient(listOf(Color(0xFF24234B), Color(0xFF18283A))), RoundedCornerShape(18.dp)).padding(15.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Box(Modifier.size(9.dp).background(Color(0xFF5DE2B5), RoundedCornerShape(50)))
+                                Box(Modifier.size(9.dp).background(MINT, RoundedCornerShape(50)))
                                 Spacer(Modifier.width(10.dp))
                                 Column {
-                                    Text(if (peer == null) "COMMUNITY LOUNGE" else "DIRECT MESSAGE", color = ACCENT, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                    Text(if (peer == null) "Everyone can join the conversation" else "Chatting with @" + peer!!.username, color = MUTED, fontSize = 11.sp)
+                                    Text(if (peer == null) "COMMUNITY LOUNGE" else "DIRECT MESSAGE", color = ACCENT_BRIGHT, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp, letterSpacing = 0.8.sp)
+                                    Text(if (peer == null) "Everyone can join the conversation" else "Chatting with @" + peer!!.username, color = MUTED, fontSize = 12.sp)
                                 }
                             }
                             Spacer(Modifier.height(8.dp))
-                            HorizontalDivider(color = Color(0xFF303A55), thickness = 1.dp)
+                            HorizontalDivider(color = OUTLINE, thickness = 1.dp)
                             val lines = if (peer == null) community else direct
                             LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(vertical = 8.dp)) {
                                 items(lines, key = { it.id }) { line ->
-                                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                                        horizontalArrangement = if (line.senderId == uid) Arrangement.End else Arrangement.Start) {
-                                        Column(
-                                            Modifier.widthIn(max = 300.dp)
-                                                .background(
-                                                    if (line.senderId == uid) Brush.linearGradient(listOf(Color(0xFF5140A8), Color(0xFF30265F)))
-                                                    else Brush.linearGradient(listOf(Color(0xFF202A40), Color(0xFF182235))),
+                                    AnimatedVisibility(visible = true, enter = fadeIn(animationSpec = tween(180)) + slideInVertically(initialOffsetY = { it / 5 }, animationSpec = tween(180))) {
+                                    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp).animateContentSize(), horizontalArrangement = if (line.senderId == uid) Arrangement.End else Arrangement.Start) {
+                                        Column(Modifier.widthIn(max = 310.dp).background(
+                                                    if (line.senderId == uid) Brush.linearGradient(listOf(Color(0xFF7568F2), Color(0xFF4C42B2)))
+                                                    else Brush.linearGradient(listOf(Color(0xFF202D45), Color(0xFF182338))),
                                                     RoundedCornerShape(
                                                         topStart = 16.dp, topEnd = 16.dp,
                                                         bottomStart = if (line.senderId == uid) 16.dp else 5.dp,
@@ -340,23 +361,26 @@ private fun ChatMeApp() {
                                                 ).padding(horizontal = 14.dp, vertical = 10.dp)
                                         ) {
                                             Text(if (line.senderId == uid) "YOU" else "@" + line.sender,
-                                                color = if (line.senderId == uid) Color(0xFFD7CEFF) else Color(0xFF70DCCB),
-                                                fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                                color = if (line.senderId == uid) Color(0xFFE3DFFF) else MINT,
+                                                fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.65.sp)
                                             Spacer(Modifier.height(3.dp))
-                                            Text(line.text, color = Color.White, fontSize = 14.sp)
+                                            Text(line.text, color = Color(0xFFF7F7FF), fontSize = 14.sp, lineHeight = 21.sp)
                                         }
+                                    }
                                     }
                                 }
                             }
                             HorizontalDivider(color = Color(0xFF303A55), thickness = 1.dp)
                             Spacer(Modifier.height(8.dp))
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                OutlinedTextField(draft, { draft = it.take(2000) },
-                                    modifier = Modifier.weight(1f), placeholder = { Text("Message…") },
-                                    maxLines = 4, shape = RoundedCornerShape(18.dp))
+                                OutlinedTextField(value = draft, onValueChange = { draft = it.take(2000) }, modifier = Modifier.weight(1f),
+                                    placeholder = { Text("Write a message…", color = MUTED) },
+                                    leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null, tint = MUTED, modifier = Modifier.size(18.dp)) },
+                                    maxLines = 4, shape = RoundedCornerShape(18.dp),
+                                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = ACCENT, unfocusedBorderColor = OUTLINE, focusedContainerColor = CARD, unfocusedContainerColor = CARD, cursorColor = ACCENT))
                                 Spacer(Modifier.width(8.dp))
-                                FilledIconButton(onClick = { send() }, enabled = draft.isNotBlank(),
-                                    colors = IconButtonDefaults.filledIconButtonColors(containerColor = ACCENT, contentColor = Color.White)) {
+                                FilledIconButton(onClick = { send() }, enabled = draft.isNotBlank(), modifier = Modifier.size(52.dp),
+                                    colors = IconButtonDefaults.filledIconButtonColors(containerColor = ACCENT, contentColor = Color.White, disabledContainerColor = CARD_SOFT, disabledContentColor = MUTED)) {
                                     Icon(Icons.Default.Send, contentDescription = "Send message")
                                 }
                             }
