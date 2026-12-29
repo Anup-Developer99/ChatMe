@@ -11,8 +11,25 @@ android {
         applicationId = "com.anup.chatme"
         minSdk = 23
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = 3
+        versionName = "1.0.2"
+    }
+    signingConfigs {
+        create("release") {
+            val keystorePath = System.getenv("CHATME_KEYSTORE_FILE")
+            if (!keystorePath.isNullOrBlank()) {
+                storeFile = file(keystorePath)
+                storePassword = System.getenv("CHATME_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("CHATME_KEY_ALIAS")
+                keyPassword = System.getenv("CHATME_KEY_PASSWORD")
+            }
+        }
+    }
+    buildTypes {
+        getByName("release") {
+            signingConfig = signingConfigs.getByName("release")
+            isMinifyEnabled = false
+        }
     }
     buildFeatures { compose = true }
     compileOptions {
