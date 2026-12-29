@@ -17,7 +17,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
@@ -27,7 +26,6 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.Query
-import com.google.firebase.functions.FirebaseFunctions
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 
@@ -71,12 +69,10 @@ private fun ChatMeApp() {
     }
     val auth = remember { FirebaseAuth.getInstance() }
     val db = remember { FirebaseFirestore.getInstance() }
-    val functions = remember { FirebaseFunctions.getInstance() }
     val scope = rememberCoroutineScope()
     var page by remember { mutableStateOf("welcome") }
     var uid by remember { mutableStateOf(auth.currentUser?.uid.orEmpty()) }
     var myName by remember { mutableStateOf("") }
-    var code by remember { mutableStateOf("") }
     var nameInput by remember { mutableStateOf("") }
     var search by remember { mutableStateOf("") }
     var draft by remember { mutableStateOf("") }
@@ -147,35 +143,20 @@ private fun ChatMeApp() {
                     Text("ChatMe", fontSize = 43.sp, fontWeight = FontWeight.Black, color = Color.White)
                     Text("PRIVATE REAL-TIME NETWORK", color = ACCENT, fontSize = 11.sp)
                     Spacer(Modifier.height(28.dp))
-                    Text(if (page == "welcome") "Conversations\nwithout limits." else if (page == "password") "Private access." else "Choose your identity.",
+                    Text(if (page == "welcome") "Conversations\nwithout limits." else "Choose your identity.",
                         fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Color.White)
                     Spacer(Modifier.height(12.dp))
                     Text(notice.ifBlank { "Find your people and talk in real time." }, color = MUTED)
                     Spacer(Modifier.height(22.dp))
                     when (page) {
-                        "welcome" -> Button(onClick = { page = "password" }, modifier = Modifier.fillMaxWidth()) { Text("ENTER CHATME") }
-                        "password" -> {
-                            OutlinedTextField(code, { code = it }, label = { Text("Access password") }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
-                            Button(enabled = code.isNotBlank() && !busy, onClick = {
-                                scope.launch {
-                                    busy = true
-                                    try {
-                                        val user = auth.currentUser ?: auth.signInAnonymously().await().user ?: error("Authentication failed.")
-                                        uid = user.uid
-                                        functions.getHttpsCallable("verifyAccessCode").call(mapOf("code" to code)).await()
-                                        code = ""; notice = "Access granted."; page = "username"
-                                    } catch (e: Exception) { notice = e.localizedMessage ?: "Access verification failed." }
-                                    busy = false
-                                }
-                            }, modifier = Modifier.fillMaxWidth()) { Text(if (busy) "PLEASE WAIT…" else "UNLOCK CHATME") }
-                        }
+                        "welcome" -> Button(onClick = { page = "username" }, modifier = Modifier.fillMaxWidth()) { Text("GET STARTED") }
                         else -> {
                             OutlinedTextField(nameInput, { nameInput = it.lowercase().filter { c -> c.isLetterOrDigit() || c == '_' }.take(20) }, label = { Text("Unique username") }, singleLine = true)
                             Button(enabled = nameInput.length >= 3 && !busy, onClick = {
                                 scope.launch {
                                     busy = true
                                     try {
-                                        val user = auth.currentUser ?: error("Unlock first.")
+                                        val user = auth.currentUser ?: auth.signInAnonymously().await().user ?: error("Authentication failed.")
                                         val normalized = nameInput.trim().lowercase()
                                         val userRef = db.collection("users").document(user.uid)
                                         val nameRef = db.collection("usernames").document(normalized)
@@ -192,7 +173,7 @@ private fun ChatMeApp() {
                             }, modifier = Modifier.fillMaxWidth()) { Text(if (busy) "CREATING…" else "CREATE ACCOUNT") }
                         }
                     }
-                    if (page != "welcome") TextButton(onClick = { page = if (page == "password") "welcome" else "password" }) { Text("Back") }
+                    if (page != "welcome") TextButton(onClick = { page = "welcome" }) { Text("Back") }
                 }
             } else {
                 Column(Modifier.fillMaxSize().padding(15.dp)) {
@@ -238,8 +219,28 @@ private fun ChatMeApp() {
                                     Text("@" + request.username)
                                     TextButton(onClick = {
                                         scope.launch {
-                                            try { functions.getHttpsCallable("acceptFriendRequest").call(mapOf("fromUid" to request.uid)).await(); notice = "Friend request accepted." }
-                                            catch (e: Exception) { notice = e.localizedMessage ?: "Could not accept request." }
+                                            try {
+                                                val batch = db.batch()
+                                                val requestRef = db.collection("users").document(uid)
+                                                    .collection("requests").document(request.uid)
+                                                val myFriendRef = db.collection("users").document(uid)
+                                                    .collection("friends").document(request.uid)
+                                                val theirFriendRef = db.collection("users").document(request.uid)
+                                                    .collection("friends").document(uid)
+                                                val chatId = listOf(uid, request.uid).sorted().joinToString("_")
+                                                val chatRef = db.collection("chats").document(chatId)
+                                                batch.update(requestRef, "status", "accepted")
+                                                batch.set(myFriendRef, mapOf("since" to FieldValue.serverTimestamp()))
+                                                batch.set(theirFriendRef, mapOf("since" to FieldValue.serverTimestamp()))
+                                                batch.set(chatRef, mapOf(
+                                                    "members" to listOf(uid, request.uid).sorted(),
+                                                    "createdAt" to FieldValue.serverTimestamp()
+                                                ))
+                                                batch.commit().await()
+                                                notice = "Friend request accepted."
+                                            } catch (e: Exception) {
+                                                notice = e.localizedMessage ?: "Could not accept request."
+                                            }
                                         }
                                     }) { Icon(Icons.Default.Check, null); Text(" Accept") }
                                 }
