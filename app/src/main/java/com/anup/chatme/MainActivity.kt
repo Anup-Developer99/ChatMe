@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
 import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
@@ -83,6 +84,10 @@ private fun ChatMeApp() {
     var uid by remember { mutableStateOf(auth.currentUser?.uid.orEmpty()) }
     var myName by remember { mutableStateOf("") }
     var nameInput by remember { mutableStateOf("") }
+    var emailInput by remember { mutableStateOf("") }
+    var passwordInput by remember { mutableStateOf("") }
+    var loginEmail by remember { mutableStateOf("") }
+    var loginPassword by remember { mutableStateOf("") }
     var search by remember { mutableStateOf("") }
     var draft by remember { mutableStateOf("") }
     var tab by remember { mutableStateOf("Community") }
@@ -186,31 +191,98 @@ private fun ChatMeApp() {
                     Spacer(Modifier.height(34.dp))
                     Text(if (page == "welcome") "Good conversations.\nBetter connections." else "Create your\nChatMe identity.", fontSize = 29.sp, lineHeight = 36.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                     Spacer(Modifier.height(12.dp))
-                    Text(notice.ifBlank { if (page == "welcome") "A simple place to catch up with friends and your community." else "Choose a unique username to get started." }, color = MUTED, fontSize = 14.sp, lineHeight = 21.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    Text(notice.ifBlank { when (page) { "welcome" -> "A simple place to catch up with friends and your community."; "login" -> "Sign in with the email and password linked to your account."; "account" -> "Add an email and password so you can sign in again after logging out."; else -> "Choose a unique username to get started." } }, color = MUTED, fontSize = 14.sp, lineHeight = 21.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                     Spacer(Modifier.height(26.dp))
                     when (page) {
-                        "welcome" -> Button(onClick = {
-    scope.launch {
-        busy = true
-        try {
-            val current = auth.currentUser
-            if (current != null) {
-                val profile = db.collection("users").document(current.uid).get().await()
-                if (profile.exists()) {
-                    uid = current.uid
-                    myName = profile.getString("username").orEmpty()
-                    page = "home"
-                    load()
-                } else page = "username"
-            } else page = "username"
-        } catch (e: Exception) {
-            notice = e.localizedMessage ?: "Could not check your saved account."
-        }
-        busy = false
-    }
-}, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-    Text(if (busy) "CHECKING ACCOUNT…" else "GET STARTED")
-}
+                        "welcome" -> {
+                            Button(onClick = {
+                                scope.launch {
+                                    busy = true
+                                    try {
+                                        val current = auth.currentUser
+                                        if (current != null) {
+                                            val profile = db.collection("users").document(current.uid).get().await()
+                                            if (profile.exists()) {
+                                                uid = current.uid
+                                                myName = profile.getString("username").orEmpty()
+                                                page = "home"
+                                                load()
+                                            } else page = "username"
+                                        } else page = "username"
+                                    } catch (e: Exception) {
+                                        notice = e.localizedMessage ?: "Could not check your saved account."
+                                    }
+                                    busy = false
+                                }
+                            }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                                Text(if (busy) "CHECKING ACCOUNT…" else "GET STARTED")
+                            }
+                            Spacer(Modifier.height(10.dp))
+                            OutlinedButton(onClick = { notice = ""; page = "login" }, modifier = Modifier.fillMaxWidth()) {
+                                Icon(Icons.Default.LockOpen, contentDescription = null)
+                                Spacer(Modifier.width(8.dp))
+                                Text("LOGIN WITH PASSWORD")
+                            }
+                        }
+                        "login" -> {
+                            OutlinedTextField(value = loginEmail, onValueChange = { loginEmail = it.trim() }, modifier = Modifier.fillMaxWidth(), label = { Text("Email address") }, leadingIcon = { Icon(Icons.Default.Email, null) }, singleLine = true, shape = RoundedCornerShape(16.dp))
+                            Spacer(Modifier.height(10.dp))
+                            OutlinedTextField(value = loginPassword, onValueChange = { loginPassword = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Password") }, leadingIcon = { Icon(Icons.Default.Lock, null) }, singleLine = true, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(), shape = RoundedCornerShape(16.dp))
+                            Spacer(Modifier.height(14.dp))
+                            Button(enabled = loginEmail.contains("@") && loginPassword.isNotEmpty() && !busy, onClick = {
+                                scope.launch {
+                                    busy = true
+                                    notice = ""
+                                    try {
+                                        val user = auth.signInWithEmailAndPassword(loginEmail.trim(), loginPassword).await().user
+                                            ?: error("Login failed. Please try again.")
+                                        val profile = db.collection("users").document(user.uid).get().await()
+                                        if (!profile.exists()) {
+                                            auth.signOut()
+                                            error("Account profile was not found. Contact support before creating another account.")
+                                        }
+                                        uid = user.uid
+                                        myName = profile.getString("username").orEmpty()
+                                        page = "home"
+                                        loginPassword = ""
+                                        load()
+                                    } catch (e: Exception) {
+                                        notice = e.localizedMessage ?: "Login failed. Check your email and password."
+                                    }
+                                    busy = false
+                                }
+                            }, modifier = Modifier.fillMaxWidth()) { Text(if (busy) "SIGNING IN…" else "LOGIN") }
+                            TextButton(onClick = { page = "username"; notice = ""; nameInput = "" }) { Text("New here? Create an account") }
+                        }
+                        "account" -> {
+                            OutlinedTextField(value = emailInput, onValueChange = { emailInput = it.trim() }, modifier = Modifier.fillMaxWidth(), label = { Text("Email address") }, leadingIcon = { Icon(Icons.Default.Email, null) }, singleLine = true, shape = RoundedCornerShape(16.dp))
+                            Spacer(Modifier.height(10.dp))
+                            OutlinedTextField(value = passwordInput, onValueChange = { passwordInput = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Create password (6+ characters)") }, leadingIcon = { Icon(Icons.Default.Lock, null) }, singleLine = true, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(), shape = RoundedCornerShape(16.dp))
+                            Spacer(Modifier.height(14.dp))
+                            Button(enabled = emailInput.contains("@") && passwordInput.length >= 6 && !busy, onClick = {
+                                scope.launch {
+                                    busy = true
+                                    notice = ""
+                                    try {
+                                        val current = auth.currentUser ?: error("Your session expired. Please log in again.")
+                                        val credential = EmailAuthProvider.getCredential(emailInput.trim(), passwordInput)
+                                        current.linkWithCredential(credential).await()
+                                        passwordInput = ""
+                                        emailInput = ""
+                                        notice = "Account secured. You can now log in with your email and password."
+                                        page = "home"
+                                    } catch (e: Exception) {
+                                        notice = when {
+                                            e.message?.contains("already in use", ignoreCase = true) == true -> "This email is already linked to another account. Try a different email."
+                                            e.message?.contains("credential is already", ignoreCase = true) == true -> "These login details are already linked to another account."
+                                            else -> e.localizedMessage ?: "Could not secure your account."
+                                        }
+                                    }
+                                    busy = false
+                                }
+                            }, modifier = Modifier.fillMaxWidth()) { Text(if (busy) "SECURING ACCOUNT…" else "SAVE EMAIL & PASSWORD") }
+                            Text("Your existing username, friends and chats stay on this account.", color = MUTED, fontSize = 12.sp, lineHeight = 18.sp)
+                        }
                         else -> {
                             OutlinedTextField(value = nameInput, onValueChange = { nameInput = it.lowercase().filter { c -> c.isLetterOrDigit() || c == '_' }.take(20) }, modifier = Modifier.fillMaxWidth(), label = { Text("Unique username") }, leadingIcon = { Icon(Icons.Default.AlternateEmail, contentDescription = null) }, supportingText = { Text("3–20 characters · letters, numbers or underscore") }, singleLine = true, shape = RoundedCornerShape(16.dp), colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = ACCENT, focusedLabelColor = ACCENT, cursorColor = ACCENT, unfocusedBorderColor = OUTLINE))
                             Button(enabled = nameInput.length >= 3 && !busy, onClick = {
@@ -234,7 +306,7 @@ private fun ChatMeApp() {
                             }, modifier = Modifier.fillMaxWidth()) { Text(if (busy) "CREATING…" else "CREATE ACCOUNT") }
                         }
                     }
-                    if (page != "welcome") TextButton(onClick = { page = "welcome" }) { Text("Back") }
+                    if (page != "welcome") TextButton(onClick = { page = if (page == "account") "home" else "welcome"; notice = "" }) { Text(if (page == "account") "Back to ChatMe" else "Back") }
                 }
             } else {
                 Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0B1120), BG))).padding(horizontal = 18.dp, vertical = 14.dp)) {
@@ -252,8 +324,13 @@ private fun ChatMeApp() {
                                 }
                             }
                         }
-                        IconButton(onClick = { stop(); auth.signOut(); uid = ""; myName = ""; peer = null; page = "welcome" }, modifier = Modifier.background(CARD, RoundedCornerShape(14.dp))) {
-                            Icon(Icons.Default.Logout, contentDescription = "Sign out", tint = MUTED)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            IconButton(onClick = { notice = ""; page = "account" }, modifier = Modifier.background(CARD, RoundedCornerShape(14.dp))) {
+                                Icon(Icons.Default.Security, contentDescription = "Secure account", tint = MINT)
+                            }
+                            IconButton(onClick = { stop(); auth.signOut(); uid = ""; myName = ""; peer = null; page = "welcome"; loginEmail = ""; loginPassword = "" }, modifier = Modifier.background(CARD, RoundedCornerShape(14.dp))) {
+                                Icon(Icons.Default.Logout, contentDescription = "Sign out", tint = MUTED)
+                            }
                         }
                     }
                     HorizontalDivider(color = OUTLINE, thickness = 1.dp)
