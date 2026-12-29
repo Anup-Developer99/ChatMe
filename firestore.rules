@@ -38,9 +38,10 @@ service cloud.firestore {
         allow create: if unlocked() &&
           request.auth.uid == fromUid &&
           fromUid != uid &&
+          exists(/databases/$(database)/documents/users/$(uid)) &&
           request.resource.data.fromUid == request.auth.uid &&
           request.resource.data.status == 'pending' &&
-          request.resource.data.fromUsername is string &&
+          request.resource.data.fromUsername == get(/databases/$(database)/documents/users/$(fromUid)).data.username &&
           request.resource.data.keys().hasOnly(['fromUid', 'fromUsername', 'status', 'createdAt']);
         allow update, delete: if false;
       }
@@ -64,6 +65,7 @@ service cloud.firestore {
       allow read: if unlocked();
       allow create: if unlocked() &&
         request.resource.data.senderId == request.auth.uid &&
+        request.resource.data.senderName == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.username &&
         request.resource.data.text is string &&
         request.resource.data.text.size() > 0 &&
         request.resource.data.text.size() <= 2000 &&
@@ -80,6 +82,7 @@ service cloud.firestore {
         allow create: if unlocked() &&
           validChatMember(chatId) &&
           request.resource.data.senderId == request.auth.uid &&
+          request.resource.data.senderName == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.username &&
           request.resource.data.text is string &&
           request.resource.data.text.size() > 0 &&
           request.resource.data.text.size() <= 2000 &&
