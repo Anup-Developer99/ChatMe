@@ -5,7 +5,10 @@ service cloud.firestore {
   function unlocked(){return signed() && exists(/databases/$(database)/documents/accessGrants/$(request.auth.uid));}
   function validChatMember(chat){let p=chat.split('_');return p.size()==2 && ((p[0]==request.auth.uid && exists(/databases/$(database)/documents/users/$(request.auth.uid)/friends/$(p[1]))) || (p[1]==request.auth.uid && exists(/databases/$(database)/documents/users/$(request.auth.uid)/friends/$(p[0]))));}
   match /accessGrants/{uid}{allow read,write:if false;}
-  match /users/{uid}{allow read:if unlocked();allow create:if unlocked()&&request.auth.uid==uid&&request.resource.data.keys().hasOnly(['uid','username','usernameLower','createdAt']);allow update,delete:if false;
+  match /users/{uid}{
+   allow read:if unlocked();
+   allow create:if unlocked()&&request.auth.uid==uid&&request.resource.data.uid==uid&&request.resource.data.username is string&&request.resource.data.usernameLower==request.resource.data.username&&request.resource.data.keys().hasOnly(['uid','username','usernameLower','createdAt'])&&existsAfter(/databases/$(database)/documents/usernames/$(request.resource.data.usernameLower))&&getAfter(/databases/$(database)/documents/usernames/$(request.resource.data.usernameLower)).data.uid==uid;
+   allow update,delete:if false;
    match /requests/{from}{allow read:if unlocked()&&request.auth.uid==uid;allow create:if unlocked()&&request.auth.uid==from&&request.resource.data.status=='pending'&&from!=uid;allow update:if unlocked()&&request.auth.uid==uid&&resource.data.status=='pending'&&request.resource.data.status=='accepted';allow delete:if false;}
    match /friends/{friend}{allow read:if unlocked()&&request.auth.uid==uid;allow write:if false;}
   }
