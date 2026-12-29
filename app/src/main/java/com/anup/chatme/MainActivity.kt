@@ -54,28 +54,6 @@ private data class ChatLine(val id: String, val senderId: String, val sender: St
 private fun ChatMeApp() {
     val context = androidx.compose.ui.platform.LocalContext.current
     if (FirebaseApp.getApps(context).isEmpty()) {
-        LaunchedEffect(Unit) {
-        val existingUser = auth.currentUser ?: return@LaunchedEffect
-        uid = existingUser.uid
-        try {
-            val profile = db.collection("users").document(existingUser.uid).get().await()
-            if (profile.exists()) {
-                myName = profile.getString("username").orEmpty()
-                page = "home"
-                load()
-            } else {
-                page = "username"
-            }
-        } catch (e: Exception) {
-            notice = e.localizedMessage ?: "Could not restore your account. Check your internet connection."
-            page = "username"
-        }
-    }
-
-    DisposableEffect(Unit) {
-        onDispose { stop() }
-    }
-
     MaterialTheme(colorScheme = darkColorScheme(primary = ACCENT, background = BG, surface = CARD)) {
             Surface(Modifier.fillMaxSize(), color = BG) {
                 Column(Modifier.fillMaxSize().padding(28.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -162,6 +140,28 @@ private fun ChatMeApp() {
             db.collection("chats").document(chatId).collection("messages")
         }
         ref.add(data).addOnSuccessListener { draft = "" }.addOnFailureListener { notice = it.localizedMessage ?: "Send failed." }
+    }
+
+    LaunchedEffect(Unit) {
+        val existingUser = auth.currentUser ?: return@LaunchedEffect
+        uid = existingUser.uid
+        try {
+            val profile = db.collection("users").document(existingUser.uid).get().await()
+            if (profile.exists()) {
+                myName = profile.getString("username").orEmpty()
+                page = "home"
+                load()
+            } else {
+                page = "username"
+            }
+        } catch (e: Exception) {
+            notice = e.localizedMessage ?: "Could not restore your account. Check your internet connection."
+            page = "username"
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { stop() }
     }
 
     MaterialTheme(colorScheme = darkColorScheme(primary = ACCENT, background = BG, surface = CARD)) {
