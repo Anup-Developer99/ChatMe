@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "330116925847",
+    "project_id": "chatme-de491",
+    "storage_bucket": "chatme-de491.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:330116925847:android:ad031d180bbe7debb75cd2",
+        "android_client_info": {
+          "package_name": "com.anup.chatme"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDIsiD4kqsRfjWyxdU5bzYolMN7Knayp-U"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
