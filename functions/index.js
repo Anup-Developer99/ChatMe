@@ -1,7 +1,52 @@
-const {onCall,HttpsError}=require('firebase-functions/v2/https');
-const {defineSecret}=require('firebase-functions/params');
-const admin=require('firebase-admin');
+const { onCall, HttpsError } = require('firebase-functions/v2/https');
+const { defineSecret } = require('firebase-functions/params');
+const admin = require('firebase-admin');
+
 admin.initializeApp();
-const ACCESS_CODE=defineSecret('CHATME_ACCESS_CODE');
-exports.verifyAccessCode=onCall({secrets:[ACCESS_CODE]},async req=>{if(!req.auth)throw new HttpsError('unauthenticated','Sign in required');if(typeof req.data?.code!=='string'||req.data.code!==ACCESS_CODE.value())throw new HttpsError('permission-denied','Incorrect password');await admin.firestore().doc('accessGrants/'+req.auth.uid).set({grantedAt:admin.firestore.FieldValue.serverTimestamp()});return{ok:true}});
-exports.acceptFriendRequest=onCall(async req=>{if(!req.auth)throw new HttpsError('unauthenticated','Sign in required');const uid=req.auth.uid,from=req.data?.fromUid;if(typeof from!=='string'||from===uid)throw new HttpsError('invalid-argument','Invalid request');const db=admin.firestore(),ref=db.doc('users/'+uid+'/requests/'+from);await db.runTransaction(async tx=>{const s=await tx.get(ref);if(!s.exists||s.data().status!=='pending')throw new HttpsError('failed-precondition','Request is no longer pending');tx.update(ref,{status:'accepted'});tx.set(db.doc('users/'+uid+'/friends/'+from),{since:admin.firestore.FieldValue.serverTimestamp()});tx.set(db.doc('users/'+from+'/friends/'+uid),{since:admin.firestore.FieldValue.serverTimestamp()})});return{ok:true}});
+const ACCESS_CODE = defineSecret('CHATME_ACCESS_CODE');
+
+exports.verifyAccessCode = onCall({ secrets: [ACCESS_CODE] }, async request => {
+  if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in required.');
+  if (typeof request.data?.code !== 'string' || request.data.code !== ACCESS_CODE.value()) {
+    throw new HttpsError('permission-denied', 'Incorrect access code.');
+  }
+  await admin.firestore().doc('accessGrants/' + request.auth.uid).set({
+    grantedAt: admin.firestore.FieldValue.serverTimestamp()
+  });
+  return { ok: true };
+});
+
+exports.acceptFriendRequest = onCall(async request => {
+  if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in required.');
+  const uid = request.auth.uid;
+  const fromUid = request.data?.fromUid;
+  if (typeof fromUid !== 'string' || fromUid === uid) {
+    throw new HttpsError('invalid-argument', 'Invalid friend request.');
+  }
+
+  const db = admin.firestore();
+  const requestRef = db.doc('users/' + uid + '/requests/' + fromUid);
+  const chatId = [uid, fromUid].sort().join('_');
+  const chatRef = db.doc('chats/' + chatId);
+
+  await db.runTransaction(async transaction => {
+    const snapshot = await transaction.get(requestRef);
+    if (!snapshot.exists || snapshot.data().status !== 'pending' ||
+        snapshot.data().fromUid !== fromUid) {
+      throw new HttpsError('failed-precondition', 'Friend request is no longer pending.');
+    }
+    transaction.update(requestRef, { status: 'accepted' });
+    transaction.set(db.doc('users/' + uid + '/friends/' + fromUid), {
+      since: admin.firestore.FieldValue.serverTimestamp()
+    });
+    transaction.set(db.doc('users/' + fromUid + '/friends/' + uid), {
+      since: admin.firestore.FieldValue.serverTimestamp()
+    });
+    transaction.set(chatRef, {
+      members: [uid, fromUid].sort(),
+      createdAt: admin.firestore.FieldValue.serverTimestamp()
+    }, { merge: true });
+  });
+
+  return { ok: true };
+});
