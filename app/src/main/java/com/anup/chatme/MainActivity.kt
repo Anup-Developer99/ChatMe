@@ -20,6 +20,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 import com.google.firebase.auth.FirebaseAuth
@@ -55,6 +56,21 @@ private data class ChatLine(val id: String, val senderId: String, val sender: St
 
 @Composable
 private fun ChatMeApp() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    if (FirebaseApp.getApps(context).isEmpty()) {
+        MaterialTheme(colorScheme = darkColorScheme(primary = ACCENT, background = BG, surface = CARD)) {
+            Surface(Modifier.fillMaxSize(), color = BG) {
+                Column(Modifier.fillMaxSize().padding(28.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("ChatMe", fontSize = 42.sp, fontWeight = FontWeight.Black, color = Color.White)
+                    Spacer(Modifier.height(16.dp))
+                    Text("Firebase configuration is not connected yet.", color = Color.White)
+                    Spacer(Modifier.height(8.dp))
+                    Text("Add the Firebase project values to the GitHub Actions repository secrets, then rebuild the APK.", color = MUTED)
+                }
+            }
+        }
+        return
+    }
     val auth = remember { FirebaseAuth.getInstance() }
     val db = remember { FirebaseFirestore.getInstance() }
     val functions = remember { FirebaseFunctions.getInstance() }
