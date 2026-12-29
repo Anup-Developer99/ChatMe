@@ -11,6 +11,8 @@ service cloud.firestore {
     function validChatMember(chatId) {
       let chatPath = /databases/$(database)/documents/chats/$(chatId);
       return exists(chatPath) &&
+        get(chatPath).data.members is list &&
+        get(chatPath).data.members.size() == 2 &&
         request.auth.uid in get(chatPath).data.members &&
         exists(/databases/$(database)/documents/users/$(request.auth.uid)/friends/$(get(chatPath).data.members[0] == request.auth.uid ? get(chatPath).data.members[1] : get(chatPath).data.members[0]));
     }
@@ -40,11 +42,7 @@ service cloud.firestore {
           request.resource.data.status == 'pending' &&
           request.resource.data.fromUsername is string &&
           request.resource.data.keys().hasOnly(['fromUid', 'fromUsername', 'status', 'createdAt']);
-        allow update: if unlocked() && request.auth.uid == uid &&
-          resource.data.status == 'pending' &&
-          request.resource.data.status == 'accepted' &&
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']);
-        allow delete: if false;
+        allow update, delete: if false;
       }
 
       match /friends/{friendUid} {
