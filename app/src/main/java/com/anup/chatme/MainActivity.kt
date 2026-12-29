@@ -178,7 +178,28 @@ private fun ChatMeApp() {
                     Text(notice.ifBlank { "Find your people and talk in real time." }, color = MUTED)
                     Spacer(Modifier.height(22.dp))
                     when (page) {
-                        "welcome" -> Button(onClick = { page = "username" }, modifier = Modifier.fillMaxWidth()) { Text("GET STARTED") }
+                        "welcome" -> Button(onClick = {
+    scope.launch {
+        busy = true
+        try {
+            val current = auth.currentUser
+            if (current != null) {
+                val profile = db.collection("users").document(current.uid).get().await()
+                if (profile.exists()) {
+                    uid = current.uid
+                    myName = profile.getString("username").orEmpty()
+                    page = "home"
+                    load()
+                } else page = "username"
+            } else page = "username"
+        } catch (e: Exception) {
+            notice = e.localizedMessage ?: "Could not check your saved account."
+        }
+        busy = false
+    }
+}, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+    Text(if (busy) "CHECKING ACCOUNT…" else "GET STARTED")
+}
                         else -> {
                             OutlinedTextField(nameInput, { nameInput = it.lowercase().filter { c -> c.isLetterOrDigit() || c == '_' }.take(20) }, label = { Text("Unique username") }, singleLine = true)
                             Button(enabled = nameInput.length >= 3 && !busy, onClick = {
@@ -190,8 +211,8 @@ private fun ChatMeApp() {
                                         val userRef = db.collection("users").document(user.uid)
                                         val nameRef = db.collection("usernames").document(normalized)
                                         db.runTransaction { tx ->
-                                            check(!tx.get(userRef).exists()) { "Account already registered." }
-                                            check(!tx.get(nameRef).exists()) { "Username is already taken." }
+                                            check(!tx.get(userRef).exists()) { "This device already has an account. Tap GET STARTED to continue with your saved username." }
+                                            check(!tx.get(nameRef).exists()) { "Username is already taken. Choose a different username." }
                                             tx.set(nameRef, mapOf("uid" to user.uid))
                                             tx.set(userRef, mapOf("uid" to user.uid, "username" to normalized, "usernameLower" to normalized, "createdAt" to FieldValue.serverTimestamp()))
                                         }.await()
@@ -212,7 +233,10 @@ private fun ChatMeApp() {
                             Icon(Icons.Default.Logout, contentDescription = "Sign out", tint = MUTED)
                         }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Spacer(Modifier.height(14.dp))
+                    HorizontalDivider(color = Color(0xFF303A55), thickness = 1.dp)
+                    Spacer(Modifier.height(12.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf("Community", "Friends", "Search").forEach { label ->
                             FilterChip(selected = tab == label, onClick = {
                                 tab = label
@@ -285,19 +309,56 @@ private fun ChatMeApp() {
                             LazyColumn { items(friends) { friend -> TextButton(onClick = { openChat(friend) }, modifier = Modifier.fillMaxWidth()) { Text("@" + friend.username + " · Open chat") } } }
                         }
                         else -> {
-                            Text(if (peer == null) "COMMUNITY CHAT" else "DIRECT · @" + peer!!.username, color = ACCENT, fontWeight = FontWeight.Bold)
+                            Row(
+                                Modifier.fillMaxWidth().background(Color(0xFF171D31), RoundedCornerShape(14.dp)).padding(13.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(Modifier.size(9.dp).background(Color(0xFF5DE2B5), RoundedCornerShape(50)))
+                                Spacer(Modifier.width(10.dp))
+                                Column {
+                                    Text(if (peer == null) "COMMUNITY LOUNGE" else "DIRECT MESSAGE", color = ACCENT, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    Text(if (peer == null) "Everyone can join the conversation" else "Chatting with @" + peer!!.username, color = MUTED, fontSize = 11.sp)
+                                }
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            HorizontalDivider(color = Color(0xFF303A55), thickness = 1.dp)
                             val lines = if (peer == null) community else direct
-                            LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
-                                items(lines) { line ->
-                                    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp).background(if (line.senderId == uid) Color(0xFF282148) else CARD, RoundedCornerShape(13.dp)).padding(11.dp)) {
-                                        Text(if (line.senderId == uid) "You" else "@" + line.sender, color = ACCENT, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                        Text(line.text, color = Color.White)
+                            LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(vertical = 8.dp)) {
+                                items(lines, key = { it.id }) { line ->
+                                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                        horizontalArrangement = if (line.senderId == uid) Arrangement.End else Arrangement.Start) {
+                                        Column(
+                                            Modifier.widthIn(max = 300.dp)
+                                                .background(
+                                                    if (line.senderId == uid) Brush.linearGradient(listOf(Color(0xFF5140A8), Color(0xFF30265F)))
+                                                    else Brush.linearGradient(listOf(Color(0xFF202A40), Color(0xFF182235))),
+                                                    RoundedCornerShape(
+                                                        topStart = 16.dp, topEnd = 16.dp,
+                                                        bottomStart = if (line.senderId == uid) 16.dp else 5.dp,
+                                                        bottomEnd = if (line.senderId == uid) 5.dp else 16.dp
+                                                    )
+                                                ).padding(horizontal = 14.dp, vertical = 10.dp)
+                                        ) {
+                                            Text(if (line.senderId == uid) "YOU" else "@" + line.sender,
+                                                color = if (line.senderId == uid) Color(0xFFD7CEFF) else Color(0xFF70DCCB),
+                                                fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                            Spacer(Modifier.height(3.dp))
+                                            Text(line.text, color = Color.White, fontSize = 14.sp)
+                                        }
                                     }
                                 }
                             }
+                            HorizontalDivider(color = Color(0xFF303A55), thickness = 1.dp)
+                            Spacer(Modifier.height(8.dp))
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                OutlinedTextField(draft, { draft = it.take(2000) }, modifier = Modifier.weight(1f), placeholder = { Text("Write a message…") }, maxLines = 4)
-                                IconButton(onClick = { send() }, enabled = draft.isNotBlank()) { Icon(Icons.Default.Send, contentDescription = "Send", tint = ACCENT) }
+                                OutlinedTextField(draft, { draft = it.take(2000) },
+                                    modifier = Modifier.weight(1f), placeholder = { Text("Message…") },
+                                    maxLines = 4, shape = RoundedCornerShape(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                FilledIconButton(onClick = { send() }, enabled = draft.isNotBlank(),
+                                    colors = IconButtonDefaults.filledIconButtonColors(containerColor = ACCENT, contentColor = Color.White)) {
+                                    Icon(Icons.Default.Send, contentDescription = "Send message")
+                                }
                             }
                         }
                     }
