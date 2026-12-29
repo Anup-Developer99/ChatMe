@@ -189,7 +189,7 @@ private fun ChatMeApp() {
                     Text("ChatMe", fontSize = 38.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, letterSpacing = (-1).sp)
                     Text("YOUR SPACE TO CONNECT", color = ACCENT_BRIGHT, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                     Spacer(Modifier.height(34.dp))
-                    Text(if (page == "welcome") "Good conversations.\nBetter connections." else "Create your\nChatMe identity.", fontSize = 29.sp, lineHeight = 36.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    Text(when (page) { "welcome" -> "Good conversations.\nBetter connections."; "login" -> "Welcome\nback."; "account" -> "Secure your\nChatMe account."; else -> "Create your\nChatMe identity." }, fontSize = 29.sp, lineHeight = 36.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                     Spacer(Modifier.height(12.dp))
                     Text(notice.ifBlank { when (page) { "welcome" -> "A simple place to catch up with friends and your community."; "login" -> "Sign in with the email and password linked to your account."; "account" -> "Add an email and password so you can sign in again after logging out."; else -> "Choose a unique username to get started." } }, color = MUTED, fontSize = 14.sp, lineHeight = 21.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                     Spacer(Modifier.height(26.dp))
